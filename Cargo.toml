@@ -2,6 +2,9 @@
 name = "outstanding-mcp"
 version = "0.1.0"
 edition = "2024"
+description = "An MCP server that keeps what a Claude Code session is waiting on the user for outside the transcript"
+license = "MIT"
+repository = "https://github.com/dgrijalva/outstanding-mcp"
 
 [dependencies]
 anyhow = "1.0.105"

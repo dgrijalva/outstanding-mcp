@@ -29,7 +29,7 @@ The items belong to one session. They survive a restart, but they don't follow y
 Build it (needs a Rust toolchain):
 
 ```sh
-git clone <this repo> && cd outstanding-mcp
+git clone https://github.com/dgrijalva/outstanding-mcp && cd outstanding-mcp
 cargo install --path .
 ```
 
@@ -67,3 +67,7 @@ cargo test
 ```
 
 [DESIGN.md](DESIGN.md) has the design and the reasoning behind it.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

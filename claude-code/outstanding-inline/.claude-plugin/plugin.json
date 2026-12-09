@@ -1,1 +1,10 @@
-{ "name": "outstanding-inline", "version": "0.1.0", "description": "Draws outstanding-mcp questions as boxes in the transcript, where they were raised" }
+{
+  "name": "outstanding-inline",
+  "version": "0.1.0",
+  "description": "Draws outstanding-mcp questions as boxes in the transcript, where they were raised",
+  "license": "MIT",
+  "author": {
+    "name": "Dave Grijalva"
+  },
+  "repository": "https://github.com/dgrijalva/outstanding-mcp"
+}
