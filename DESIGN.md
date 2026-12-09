@@ -66,14 +66,28 @@ Known weakness: any Claude process that inherits a terminal's `HC_TERMINAL_ID` w
 
 A "Questions (N)" button next to Files and Changes opens a side panel of the same kind, listing the open items. N counts all open items, blocking and provisional. The panel finds the file through the pane's session and watches the file for changes.
 
-## Open questions and choices made during the build
+### Reacting from the panel
 
-These were chosen to get the first build working, or haven't been discussed yet. All of them need Dave's review.
+Provisional items have two buttons, **Approve** and **Dismiss**. Blocking items have none, because they need a real answer.
 
-- `OPEN:` The file's name and layout. The build uses `<session-id>.outstanding.json` in the transcript's directory, holding `{ "items": [...] }`.
-- `OPEN:` The `id` format. The build numbers items 1, 2, 3… per session file.
-- `OPEN:` The tool names. The build uses `raise`, `update` and `resolve`.
-- `OPEN:` How resolution is stored. The build adds a `status` field (`open` / `resolved`) to each item.
-- `OPEN:` What happens inside herdr-core when the terminal has no `claude.session` label. The build returns an error.
-- `OPEN:` What happens when no transcript exists for the session. The build returns an error.
-- `OPEN:` The wording of the server instructions that tell the agent how to use the tools.
+- **Approve:** yes, this is Dave's decision. Wherever decision provenance is captured (for example the design doc the agent is working from), it's recorded as his.
+- **Dismiss:** fine, don't put his name on it, but don't keep asking.
+
+The buttons don't write the items file; the agent stays its only writer. Clicks are passed to the agent as a message in its terminal, with a debounce so a run of quick clicks goes as one message. The agent resolves the items and records the outcome where it captures decisions. outstanding-mcp doesn't record which button was pressed.
+
+Details (approved by Dave):
+- **Debounce:** 2.5 seconds after the last click, all pending clicks go to the session's terminal as one message, through `hc send`.
+- **Message format:** a `[questions panel]` line, then one line per item: `#<id> <name>: approved: make this my decision, and record it as mine.` or `#<id> <name>: dismissed: fine as it is, but don't attribute it to me, and don't ask again.` The server instructions tell agents what these mean.
+- **Look:** Approve is solid and Dismiss is outlined and muted, with Dismiss on the left and Approve on the right.
+- **After a click:** the buttons are replaced by "Approved/Dismissed · sending…", then "sent" (or "couldn't send"). The card stays until the agent resolves the item. There's no undo.
+
+## Choices made during the build, approved by Dave
+
+- **File:** `<session-id>.outstanding.json` in the transcript's directory, holding `{ "items": [...] }`.
+- **Ids:** items are numbered 1, 2, 3… per session file, and numbers are never reused.
+- **Tool names:** `raise`, `update`, `resolve` and `list`.
+- **Resolution:** a `status` field (`open` / `resolved`) on each item.
+- **No `claude.session` label inside herdr-core:** the call returns an error.
+- **No transcript for the session:** the call returns an error.
+- **Server instructions:** the draft in `src/main.rs` is the starting point; change it if needed.
+- **When no session is detected,** the Herdr button is hidden, and an already-open panel says "No session detected."
