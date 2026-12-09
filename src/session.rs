@@ -2,7 +2,7 @@
 //!
 //! The session can change under a running server: `/clear` starts a new session
 //! but keeps the MCP server process, whose `CLAUDE_CODE_SESSION_ID` is then stale.
-//! Inside herdr-core the terminal stays the same, and `hcx hook session-start`
+//! Inside herdr-core the terminal stays the same, and a SessionStart hook
 //! keeps the terminal's `claude.session` label current, so that is read on every
 //! call. Outside herdr-core the environment variable is all there is.
 
@@ -12,7 +12,8 @@ use std::process::Command;
 use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
-/// The terminal label `hcx` keeps set to the session the terminal runs.
+/// The terminal label a SessionStart hook keeps set to the session the
+/// terminal runs (see herdr/hooks/claude-session-label.sh).
 const SESSION_LABEL: &str = "claude.session";
 
 /// The session this server's agent is in right now.
