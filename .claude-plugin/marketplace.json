@@ -1,0 +1,13 @@
+{
+  "name": "outstanding",
+  "owner": {
+    "name": "Dave Grijalva"
+  },
+  "description": "Claude Code add-ons for outstanding-mcp",
+  "plugins": [
+    {
+      "name": "outstanding-inline",
+      "source": "./claude-code/outstanding-inline"
+    }
+  ]
+}
