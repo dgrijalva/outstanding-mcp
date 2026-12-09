@@ -1,0 +1,79 @@
+# outstanding-mcp — design
+
+## Problem
+
+In a long agent session, a single instruction kicks off a lot of work: tool calls, subagent hand-backs, notifications. Along the way, things come up that need Dave: decisions, questions, calls the agent made provisionally. Each one is written into the transcript once, with its full context, and is then buried under hundreds of other messages.
+
+After that the agent only points back at them, with a repeated "still waiting on you" bullet list. The bullets don't carry enough context to act on, so Dave has to wait for the turn to finish and dig through the scrollback to find the original write-ups.
+
+Observed in session `78ded041-fd0c-41f2-8976-b578a831b563` (2026-12-08):
+- After one dictated reply, the session produced 89 agent blocks and about 40 subagent notifications and hand-backs. Five separate "waiting on you" items were raised in that span.
+- Each item got its full context once. After that it was re-listed as a one-line summary, up to five times.
+- Some items silently dropped out of the re-lists: three "not discussed yet" topics, and an uncommitted test patch.
+
+This is about the user experience within a single thread. It is not a long-term record of decisions; other tools already cover that.
+
+## Shape
+
+The agent records each item that needs Dave as a structured item outside the transcript. Herdr shows the open items in a side panel. Dave reads them, dictates one reply in normal text, and the agent resolves what he answered and raises anything new that comes out of the reply.
+
+This is not Claude Code's built-in questions feature: no multiple choice, and nothing blocks. Dave's replies are ordinary messages.
+
+## Items
+
+Fields:
+
+| Field | Meaning |
+|---|---|
+| `id` | Identifies the item. |
+| `name` | Short name. |
+| `description` | The main body, in markdown. Holds all the context needed to act on the item. |
+| `type` | `blocking` or `provisional`. |
+| `extra` | Any JSON, for attaching structured data. |
+| `created` | Set automatically. |
+| `updated` | Set automatically. |
+
+Answered items are marked resolved, not deleted, so they can be recovered. A resolved item behaves exactly as if it had been deleted: it doesn't show in the panel, it isn't counted, and the agent doesn't see it. If something ever needs recovering, that means editing the file by hand.
+
+## Storage
+
+One JSON file per Claude Code session, next to that session's transcript (`~/.claude/projects/<project>/<session-id>.jsonl`). It is tied to the session: it survives a restart, but nothing carries it into other sessions.
+
+## Agent tools
+
+An MCP server written in Rust with rmcp.
+
+Operations:
+- **raise**: create an item.
+- **update**: change an item in place when the situation changes, instead of raising a duplicate.
+- **resolve**: mark an item resolved.
+- **list**: return the open items, so the agent can match answers to ids and check what is still open (for example after context compaction).
+
+The agent does not re-list open items in chat. The panel takes the place of the "still waiting on you" lists.
+
+Subagents don't write to the file. The lead agent raises items.
+
+## Finding the session
+
+The MCP server has to know the session it belongs to, and that can change while the server keeps running. Testing showed that `/clear` gives the conversation a new session ID but keeps the same MCP server processes, which still have the old `CLAUDE_CODE_SESSION_ID` in their environment.
+
+- **Inside herdr-core:** the server reads `HC_TERMINAL_ID` from its environment. The terminal doesn't change on `/clear`. On each call, the server reads that terminal's `claude.session` label (`hc get <terminal> --json`, under `labels`). The existing SessionStart hook `hcx hook session-start` keeps that label current on startup, resume, clear, compact and fork.
+- **Outside herdr-core** (no `HC_TERMINAL_ID`): the server uses `CLAUDE_CODE_SESSION_ID` from its environment. That ID goes stale after `/clear`; this is accepted as an edge case.
+
+Known weakness: any Claude process that inherits a terminal's `HC_TERMINAL_ID` writes to that terminal's label. A nested Claude started from inside an agent's shell can therefore relabel the outer terminal.
+
+## Herdr panel
+
+A "Questions (N)" button next to Files and Changes opens a side panel of the same kind, listing the open items. N counts all open items, blocking and provisional. The panel finds the file through the pane's session and watches the file for changes.
+
+## Open questions and choices made during the build
+
+These were chosen to get the first build working, or haven't been discussed yet. All of them need Dave's review.
+
+- `OPEN:` The file's name and layout. The build uses `<session-id>.outstanding.json` in the transcript's directory, holding `{ "items": [...] }`.
+- `OPEN:` The `id` format. The build numbers items 1, 2, 3… per session file.
+- `OPEN:` The tool names. The build uses `raise`, `update` and `resolve`.
+- `OPEN:` How resolution is stored. The build adds a `status` field (`open` / `resolved`) to each item.
+- `OPEN:` What happens inside herdr-core when the terminal has no `claude.session` label. The build returns an error.
+- `OPEN:` What happens when no transcript exists for the session. The build returns an error.
+- `OPEN:` The wording of the server instructions that tell the agent how to use the tools.
