@@ -24,6 +24,17 @@ function message(choices) {
   return `[questions panel]\n${lines.join("\n")}`;
 }
 
+// The two orders the header's toggle switches between. The tab bar hands the
+// items over in priority order.
+const ORDERS = {
+  priority: { label: "Priority", sort: (items) => items },
+  recent: {
+    label: "Recent",
+    // Most recently raised or updated first.
+    sort: (items) => [...items].sort((a, b) => Date.parse(b.updated) - Date.parse(a.updated) || b.id - a.id),
+  },
+};
+
 const ago = (iso) => {
   const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
   if (s < 60) return "just now";
@@ -36,6 +47,13 @@ export default class Questions extends View {
   init() {
     this.choices = new Map(); // item id -> { id, name, action, state: "pending" | "sent" | "failed" }
     this.round = 0;
+    this.order = localStorage.getItem("order") === "recent" ? "recent" : "priority";
+  }
+
+  toggleOrder(cx) {
+    this.order = this.order === "recent" ? "priority" : "recent";
+    localStorage.setItem("order", this.order);
+    cx.notify();
   }
 
   choose(item, action, terminal, cx) {
@@ -57,7 +75,8 @@ export default class Questions extends View {
   }
 
   render() {
-    const { session = null, terminal = null, items = [] } = shared("questions") ?? {};
+    const { session = null, terminal = null, items: given = [] } = shared("questions") ?? {};
+    const items = ORDERS[this.order].sort(given);
     // Forget choices for items that are gone (resolved).
     for (const id of this.choices.keys()) if (!items.some((i) => i.id === id)) this.choices.delete(id);
     const t = theme(), bare = props()?.bare === true;
@@ -106,7 +125,13 @@ export default class Questions extends View {
         .child(div().font_semibold().child("Questions"))
         .child(div().px(5).py(1).rounded(4).border_1().border_color(t.border).text_size(10).text_color(t.muted).child(`${items.length} open`))
         .child(div().flex_1())
-        .when(blocking > 0, (el) => el.child(div().text_size(11).text_color(t.blocked).child(`${blocking} blocking`))))
+        .when(blocking > 0, (el) => el.child(div().text_size(11).text_color(t.blocked).child(`${blocking} blocking`)))
+        // Shows the order in use; a click switches to the other.
+        .child(div().id("q-order").h(22).px(8).flex().items_center().rounded(6).text_size(11)
+          .border_1().border_color(t.border).text_color(t.muted).cursor_pointer()
+          .hover((s) => s.bg(t.hover).text_color(t.foreground))
+          .on_click((_e, cx) => this.toggleOrder(cx))
+          .child(`Sort: ${ORDERS[this.order].label}`)))
       .child(!session
         ? empty("No session detected.")
         : items.length === 0
