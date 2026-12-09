@@ -64,7 +64,7 @@ Known weakness: any Claude process that inherits a terminal's `HC_TERMINAL_ID` w
 
 ## Herdr panel
 
-A "Questions (N)" button next to Files and Changes opens a side panel of the same kind, listing the open items. N counts all open items, blocking and provisional. The panel finds the file through the pane's session and watches the file for changes.
+A "Questions (N)" button next to Files and Changes opens a side panel of the same kind, listing the open items. N counts all open items, blocking and provisional. The panel finds the file through the pane's session. Nothing watches the file: after every change, the server bumps an `outstanding.rev` label on its terminal, Herdr passes terminal labels to mods as live data (from remote machines too), and the panel re-reads the file when the label changes. This is what makes it work for sessions on remote machines.
 
 ### Reacting from the panel
 

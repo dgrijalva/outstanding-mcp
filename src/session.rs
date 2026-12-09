@@ -25,6 +25,35 @@ pub fn current_session_id() -> Result<String> {
     }
 }
 
+/// The terminal label set after every change to the items file, so viewers
+/// (the Herdr Questions panel) know to re-read it. Herdr passes labels between
+/// machines as live data, so this works for remote terminals without a file
+/// watcher.
+const REVISION_LABEL: &str = "outstanding.rev";
+
+/// Inside herdr-core, bumps the terminal's `outstanding.rev` label. Best
+/// effort: a failure is logged and the change itself still stands.
+pub fn signal_change() {
+    let Ok(terminal) = std::env::var("HC_TERMINAL_ID") else {
+        return;
+    };
+    if terminal.is_empty() {
+        return;
+    }
+    let rev = chrono::Local::now().to_rfc3339_opts(chrono::SecondsFormat::Nanos, true);
+    let result = Command::new("hc")
+        .args(["label", &terminal, &format!("{REVISION_LABEL}={rev}")])
+        .output();
+    match result {
+        Ok(out) if out.status.success() => {}
+        Ok(out) => tracing::warn!(
+            "hc label {terminal}: {}",
+            String::from_utf8_lossy(&out.stderr).trim()
+        ),
+        Err(e) => tracing::warn!("couldn't run hc: {e}"),
+    }
+}
+
 /// Reads the terminal's `claude.session` label with `hc get <terminal> --json`.
 fn terminal_session(terminal: &str) -> Result<String> {
     let out = Command::new("hc")

@@ -85,12 +85,30 @@ impl Outstanding {
         session::items_path(&session::projects_dir()?, &session)
     }
 
+    /// Reads the items file without changing it.
+    fn read<T: Serialize>(&self, op: impl FnOnce(&Path) -> Result<T>) -> CallToolResult {
+        self.run(op, false)
+    }
+
+    /// Changes the items file, then tells viewers it changed.
+    fn write<T: Serialize>(&self, op: impl FnOnce(&Path) -> Result<T>) -> CallToolResult {
+        self.run(op, true)
+    }
+
     /// Runs one read-modify-write of the items file. The agent can call tools
     /// in parallel, so these are serialized.
-    fn run<T: Serialize>(&self, op: impl FnOnce(&Path) -> Result<T>) -> CallToolResult {
+    fn run<T: Serialize>(
+        &self,
+        op: impl FnOnce(&Path) -> Result<T>,
+        wrote: bool,
+    ) -> CallToolResult {
         static FILE_LOCK: Mutex<()> = Mutex::new(());
         let _guard = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        match self.items_path().and_then(|path| op(&path)) {
+        let result = self.items_path().and_then(|path| op(&path));
+        if wrote && result.is_ok() {
+            session::signal_change();
+        }
+        match result {
             Ok(value) => CallToolResult::success(vec![ContentBlock::text(
                 serde_json::to_string_pretty(&value).unwrap_or_default(),
             )]),
@@ -107,7 +125,7 @@ impl Outstanding {
         re-list them in chat."
     )]
     async fn list(&self) -> Result<CallToolResult, McpError> {
-        Ok(self.run(|path| store::list(path).map(|items| serde_json::json!({ "items": items }))))
+        Ok(self.read(|path| store::list(path).map(|items| serde_json::json!({ "items": items }))))
     }
 
     #[tool(
@@ -118,7 +136,7 @@ impl Outstanding {
         &self,
         Parameters(p): Parameters<RaiseParams>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(self.run(|path| store::raise(path, p.name, p.description, p.kind, p.extra)))
+        Ok(self.write(|path| store::raise(path, p.name, p.description, p.kind, p.extra)))
     }
 
     #[tool(
@@ -135,7 +153,7 @@ impl Outstanding {
             kind: p.kind,
             extra: p.extra,
         };
-        Ok(self.run(|path| store::update(path, p.id, changes)))
+        Ok(self.write(|path| store::update(path, p.id, changes)))
     }
 
     #[tool(
@@ -146,7 +164,7 @@ impl Outstanding {
         &self,
         Parameters(p): Parameters<ResolveParams>,
     ) -> Result<CallToolResult, McpError> {
-        Ok(self.run(|path| store::resolve(path, p.id)))
+        Ok(self.write(|path| store::resolve(path, p.id)))
     }
 }
 

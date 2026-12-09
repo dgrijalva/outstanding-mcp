@@ -22,8 +22,9 @@ Tested against Herdr 0.1.21.
 
 1. Each time a Claude Code session starts, resumes, or is cleared, compacted or forked, the hook runs `hc label $HC_TERMINAL_ID claude.session=<session id>`.
 2. outstanding-mcp reads that label on every tool call and writes `<session id>.outstanding.json` beside the session's transcript in `~/.claude/projects/<project>/`.
-3. The loader in the tab bar finds the focused terminal's `claude.session` label, reads that file, and watches its folder. It publishes `shared("questions") = { session, terminal, items }`, with only the open items.
-4. The panel draws `shared("questions")`. Its buttons `hc send` to `terminal`.
+3. After every change to the file, outstanding-mcp bumps an `outstanding.rev` label on the same terminal.
+4. The loader in the tab bar finds the focused terminal's `claude.session` label, and reads the file on that terminal's machine: on this one, or a remote one through `exec`/`readTextFile` with `on`. It reads it again whenever the session or `outstanding.rev` changes; Herdr passes terminal labels to mods as live data, remote ones included, so nothing watches the file. It publishes `shared("questions") = { session, terminal, items }`, with only the open items.
+5. The panel draws `shared("questions")`. Its buttons `hc send` to `terminal`, which may be on another machine.
 
 ## Install
 
@@ -81,7 +82,7 @@ Find which mod your layout's tab bar uses. In the default layout that's `sheet-t
 herdr-app do mod.clone --name sheet-tabs --as my-tabs
 ```
 
-Copy `tab-bar/questions.js` into `~/.config/herdr-app/mods/my-tabs/`, then make five edits to `my-tabs/main.js`:
+Copy `tab-bar/questions.js` into `~/.config/herdr-app/mods/my-tabs/`, then make four edits to `my-tabs/main.js`:
 
 ```js
 // 1. Imports: add checking and setShared to the "herdr" import if they're
@@ -92,10 +93,7 @@ import { track } from "./questions.js";
 // 2. In init():
 this.questions = { session: undefined, items: [] };
 
-// 3. A close() method on the class (or add the line to an existing one):
-close() { this.questions.watch?.cancel(); }
-
-// 4. In render(cx) (add the cx parameter if it's missing), before building
+// 3. In render(cx) (add the cx parameter if it's missing), before building
 //    the bar:
 if (!checking()) track(this.questions, cx, () => setShared("questions", {
   session: this.questions.session ?? null,
@@ -103,7 +101,7 @@ if (!checking()) track(this.questions, cx, () => setShared("questions", {
   items: this.questions.items,
 }));
 
-// 5. Next to the Files and Changes buttons, using the mod's own panelButton.
+// 4. Next to the Files and Changes buttons, using the mod's own panelButton.
 //    Hidden without a session, unless the panel is open, so it can still be
 //    closed (panel and body are the layout's "panel" and "panel-body" nodes,
 //    which the tab bar already looks up for Files and Changes):
@@ -124,8 +122,7 @@ herdr-app status   # "errors" should be empty
 
 ## Notes
 
-- **Local sessions only.** The loader reads the items file on this machine, so terminals on other machines are skipped.
+- **Remote machines:** a session on another machine works the same, as long as that machine has outstanding-mcp and the hook. Finding the session's folder there runs a small `sh` command on that machine.
 - **Which session is shown:** the focused terminal's. If the focused terminal has no `claude.session` label, the panel uses the first terminal in the focused tab that has one.
-- **Watching:** the loader watches the whole project folder under `~/.claude/projects`. Transcripts there change on every message, and each change reloads the small items file, which is cheap.
 - **Remembering the panel per tab:** Herdr's tab bars remember which side panel is open per space (`syncPanel`, keyed by the space id). Sessions belong to tabs, so a mix of agent and shell tabs means toggling the panel by hand. Keying `syncPanel` by the active tab's id (`space.tabs.find(t => t.active).id`) makes each tab remember its own panel. Files and Changes become per tab too.
 - **Nested Claude sessions:** a Claude process started from inside another one's shell inherits `HC_TERMINAL_ID`, so its hook relabels the outer terminal.
