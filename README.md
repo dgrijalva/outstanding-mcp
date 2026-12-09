@@ -48,7 +48,7 @@ Agents pick it up from the server's instructions. If your own CLAUDE.md has rule
 > Anything that needs my input (a decision, a question, a choice you made provisionally) goes in the `outstanding` tools, with its full context in the description. Don't restate open items in your final message; at most say how many are open.
 
 To see the items:
-- **Inline, in Claude Code:** the `outstanding-inline` plugin ([`claude-code/outstanding-inline/`](claude-code/outstanding-inline/)) draws each raised item as a box in the transcript, where the agent raised it: blocking or provisional, `#id`, the name and the markdown description. Updates and resolutions show as one dim line each. The full transcript (ctrl+o) keeps Claude Code's normal rows. Install it at a Claude Code prompt:
+- **Inline, in Claude Code:** the `outstanding-inline` plugin ([`claude-code/outstanding-inline/`](claude-code/outstanding-inline/)) draws each raised item as a box in the transcript, where the agent raised it: blocking or provisional, `#id`, the name and the markdown description. Updates and resolutions show as one dim line each. When Claude Code folds a run of calls into one line, that line stays and the questions are drawn under it. The full transcript (ctrl+o) keeps Claude Code's normal rows. Install it at a Claude Code prompt:
 
   ```
   /plugin install outstanding-inline --marketplace dgrijalva/outstanding-mcp
