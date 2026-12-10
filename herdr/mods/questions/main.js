@@ -15,8 +15,8 @@ import { theme, props, shared, hc } from "herdr";
 const SEND_AFTER_MS = 2500;
 
 const ACTIONS = {
-  approve: { label: "Approve", said: "approved: make this my decision, and record it as mine" },
-  dismiss: { label: "Dismiss", said: "dismissed: fine as it is, but don't attribute it to me, and don't ask again" },
+  approve: { label: "Approve", said: "approved: accept this as decided" },
+  dismiss: { label: "Dismiss", said: "dismissed: acknowledged" },
 };
 
 function message(choices) {

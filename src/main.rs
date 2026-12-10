@@ -33,9 +33,9 @@ with a choice the user should confirm or change.\n\
 - When the user answers an item, `resolve` it. Leave items they didn't address open.\n\
 - Do not re-list open items in chat. The panel shows them.\n\
 - A message starting `[questions panel]` is the user answering provisional items with the \
-panel's buttons. `approved`: the choice is the user's decision; record it as theirs wherever \
-you capture decisions (for example the design doc you're working from). `dismissed`: keep the \
-choice, don't attribute it to the user, and don't raise it again. Resolve each item it names.\n\
+panel's buttons. `approved`: the user accepts the choice as decided. `dismissed`: the user has \
+seen it and has no objection; the choice stands, but the user hasn't made it their decision. \
+Resolve each item it names.\n\
 - Only the lead agent uses these tools; subagents report to the lead.";
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]

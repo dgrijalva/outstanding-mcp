@@ -78,16 +78,26 @@ The button shows the order in use and switches to the other when clicked. The ch
 
 Provisional items have two buttons, **Approve** and **Dismiss**. Blocking items have none, because they need a real answer.
 
-- **Approve:** yes, this is Dave's decision. Wherever decision provenance is captured (for example the design doc the agent is working from), it's recorded as his.
-- **Dismiss:** fine, don't put his name on it, but don't keep asking.
+- **Approve:** the user accepts the choice as decided.
+- **Dismiss:** the user has seen it and has no objection. The choice stands, but it isn't the user's decision, and it no longer needs one.
+
+These are the generic meanings the server's instructions give agents. How a decision or an acknowledged choice gets recorded (for example, marked in a design doc) is up to each user's own instructions.
 
 The buttons don't write the items file; the agent stays its only writer. Clicks are passed to the agent as a message in its terminal, with a debounce so a run of quick clicks goes as one message. The agent resolves the items and records the outcome where it captures decisions. outstanding-mcp doesn't record which button was pressed.
 
 Details (approved by Dave):
 - **Debounce:** 2.5 seconds after the last click, all pending clicks go to the session's terminal as one message, through `hc send`.
-- **Message format:** a `[questions panel]` line, then one line per item: `#<id> <name>: approved: make this my decision, and record it as mine.` or `#<id> <name>: dismissed: fine as it is, but don't attribute it to me, and don't ask again.` The server instructions tell agents what these mean.
+- **Message format:** a `[questions panel]` line, then one line per item: `#<id> <name>: approved: accept this as decided.` or `#<id> <name>: dismissed: acknowledged.` The server instructions tell agents what these mean (approved by Dave, replacing the earlier wording).
 - **Look:** Approve is solid and Dismiss is outlined and muted, with Dismiss on the left and Approve on the right.
 - **After a click:** the buttons are replaced by "Approved/Dismissed · sending…", then "sent" (or "couldn't send"). The card stays until the agent resolves the item. There's no undo.
+
+## Sharing the Herdr pieces
+
+The repo's `herdr/` folder holds only the new pieces, not modified built-ins, plus a README on wiring them in (decided by Dave). Within that:
+
+- `AGENT:` `herdr/hooks/claude-session-label.sh` is a standalone SessionStart hook that sets the `claude.session` label, so the setup doesn't depend on a private tool.
+- `AGENT:` `herdr/mods/questions/` and `herdr/tab-bar/questions.js` are copies of a live Herdr setup's files, not links. They can drift; changes are copied over by hand.
+- `AGENT:` The README's wiring steps are written as one way to do it, for someone else's agent to adapt. They've only been run against one `tabs`-based setup.
 
 ## Choices made during the build, approved by Dave
 
