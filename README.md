@@ -55,7 +55,7 @@ To see the items:
   ```
 
   or from a shell: `claude plugin install outstanding-inline --marketplace dgrijalva/outstanding-mcp`.
-- **In Herdr:** the Questions panel in [`herdr/`](herdr/README.md) puts a "Questions (N)" button beside Files and Changes. It opens a panel of cards, with Approve / Dismiss buttons on provisional items.
+- **In Herdr:** the Questions panel in [`herdr/`](herdr/README.md) puts a "Questions (N)" button beside Files and Changes. It opens a panel of cards, with Approve / Dismiss buttons on provisional items and a Reply button on every item.
 - **Anywhere else:** read the JSON file. Any viewer that watches the file will do.
 
 Answer in ordinary messages. Referring to items by number works well ("on 3, go with the second option"). The agent resolves what you answered and leaves the rest open.

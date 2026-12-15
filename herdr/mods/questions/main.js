@@ -1,5 +1,5 @@
 import { View, div } from "gpui-kit";
-import { v_flex, h_flex, TextView } from "gpui-base";
+import { v_flex, h_flex, TextView, TextareaState, Textarea } from "gpui-base";
 import { theme, props, shared, hc } from "herdr";
 
 // The Questions panel: the open items the focused tab's Claude Code session is
@@ -7,20 +7,25 @@ import { theme, props, shared, hc } from "herdr";
 // button beside Files and Changes. The tab bar mod (its questions.js) loads the
 // items and publishes them as shared("questions").
 //
-// Provisional items have Approve and Dismiss buttons. They don't touch the
-// items file (the agent is its only writer): clicks collect for a couple of
-// seconds after the last one, then go to the session's terminal as one
-// message, and the agent resolves the items.
+// Every item has a Reply button, which opens a box for a written reply; Send
+// (or Cmd+Enter) sends it to the session's terminal at once. Provisional items also have
+// Approve and Dismiss buttons, whose clicks collect for a couple of seconds
+// after the last one, then go to the terminal as one message. None of them
+// touch the items file (the agent is its only writer): the agent resolves the
+// items.
 
 const SEND_AFTER_MS = 2500;
 
 const ACTIONS = {
-  approve: { label: "Approve", said: "approved: accept this as decided" },
-  dismiss: { label: "Dismiss", said: "dismissed: acknowledged" },
+  approve: { label: "Approve", done: "Approved", said: "approved: accept this as decided" },
+  dismiss: { label: "Dismiss", done: "Dismissed", said: "dismissed: acknowledged" },
+  reply: { label: "Reply", done: "Replied" },
 };
 
 function message(choices) {
-  const lines = choices.map((c) => `#${c.id} ${c.name}: ${ACTIONS[c.action].said}.`);
+  const lines = choices.map((c) => c.action === "reply"
+    ? `#${c.id} ${c.name}: replied:\n${c.text}`
+    : `#${c.id} ${c.name}: ${ACTIONS[c.action].said}.`);
   return `[questions panel]\n${lines.join("\n")}`;
 }
 
@@ -45,7 +50,10 @@ const ago = (iso) => {
 
 export default class Questions extends View {
   init() {
-    this.choices = new Map(); // item id -> { id, name, action, state: "pending" | "sent" | "failed" }
+    // item id -> { id, name, action, text?, terminal, state }. state: "pending" (a click
+    // waiting for its batch), "sending" (a reply on its way), "sent" or "failed".
+    this.choices = new Map();
+    this.drafts = new Map(); // item id -> TextareaState, while its reply box is open
     this.round = 0;
     this.order = localStorage.getItem("order") === "recent" ? "recent" : "priority";
   }
@@ -54,6 +62,36 @@ export default class Questions extends View {
     this.order = this.order === "recent" ? "priority" : "recent";
     localStorage.setItem("order", this.order);
     cx.notify();
+  }
+
+  openReply(item, terminal, cx) {
+    const draft = TextareaState.new({ placeholder: "Reply… (⌘↩ to send)", rows: 3 });
+    draft.set_auto_grow(3, 10);
+    // Cmd+Enter sends; a plain Enter is a new line.
+    draft.on("submit", (e, cx) => { if (e.secondary) this.sendReply(item, terminal, cx); });
+    this.drafts.set(item.id, draft);
+    draft.focus();
+    cx.notify();
+  }
+
+  closeReply(id, cx) {
+    this.drafts.get(id)?.release();
+    this.drafts.delete(id);
+    cx.notify();
+  }
+
+  sendReply(item, terminal, cx) {
+    const text = this.drafts.get(item.id)?.value().trim();
+    if (!text) return;
+    this.closeReply(item.id, cx);
+    const reply = { id: item.id, name: item.name, action: "reply", text, state: "sending", terminal };
+    this.choices.set(item.id, reply);
+    cx.spawn(async (cx) => {
+      let ok = false;
+      try { ok = (await hc(["send", terminal, message([reply])])).code === 0; } catch {}
+      reply.state = ok ? "sent" : "failed";
+      cx.notify();
+    });
   }
 
   choose(item, action, terminal, cx) {
@@ -79,6 +117,7 @@ export default class Questions extends View {
     const items = ORDERS[this.order].sort(given);
     // Forget choices for items that are gone (resolved).
     for (const id of this.choices.keys()) if (!items.some((i) => i.id === id)) this.choices.delete(id);
+    for (const [id, draft] of this.drafts) if (!items.some((i) => i.id === id)) { draft.release(); this.drafts.delete(id); }
     const t = theme(), bare = props()?.bare === true;
     const blocking = items.filter((i) => i.type === "blocking").length;
 
@@ -96,25 +135,41 @@ export default class Questions extends View {
       .child(h_flex().gap(6).items_center()
         .child(div().flex_1().text_size(10.5).text_color(t.dim)
           .child(item.updated !== item.created ? `updated ${ago(item.updated)} · raised ${ago(item.created)}` : `raised ${ago(item.created)}`))
-        .when(item.type === "provisional", (el) => el.child(actions(item))));
+        .child(actions(item)))
+      .when(this.drafts.has(item.id), (el) => el.child(replyBox(item)));
 
-    // Approve is a solid button, Dismiss a quiet outlined one, so they don't read alike.
-    const button = (item, action) => {
-      const solid = action === "approve";
-      return div().id(`q-${action}-${item.id}`).h(24).px(10).flex().items_center().rounded(6).text_size(11.5)
+    // Solid buttons (Approve, Send) and quiet outlined ones (Dismiss, Reply,
+    // Cancel), so they don't read alike.
+    const button = (id, label, solid, onClick) =>
+      div().id(id).h(24).px(10).flex().items_center().rounded(6).text_size(11.5)
         .when(solid, (el) => el.bg(t.solid).text_color(t.solid_foreground).hover((s) => s.opacity(0.85)))
         .when(!solid, (el) => el.border_1().border_color(t.border).text_color(t.muted).hover((s) => s.bg(t.hover).text_color(t.foreground)))
         .cursor_pointer()
-        .on_click((_e, cx) => this.choose(item, action, terminal, cx))
-        .child(ACTIONS[action].label);
+        .on_click((_e, cx) => onClick(cx))
+        .child(label);
+    const choice = (item, action) => button(`q-${action}-${item.id}`, ACTIONS[action].label, action === "approve",
+      (cx) => this.choose(item, action, terminal, cx));
+    const status = (c) => {
+      const state = c.state === "sent" ? "sent" : c.state === "failed" ? "couldn't send" : "sending…";
+      return div().text_size(11).text_color(c.state === "failed" ? t.blocked : t.muted).child(`${ACTIONS[c.action].done} · ${state}`);
     };
     const actions = (item) => {
       const c = this.choices.get(item.id);
-      if (!c) return h_flex().gap(6).child(button(item, "dismiss")).child(button(item, "approve"));
-      const what = c.action === "approve" ? "Approved" : "Dismissed";
-      const state = c.state === "pending" ? "sending…" : c.state === "sent" ? "sent" : "couldn't send";
-      return div().text_size(11).text_color(c.state === "failed" ? t.blocked : t.muted).child(`${what} · ${state}`);
+      // An approve or dismiss on its way, or a reply still sending: just say so.
+      if (c && (c.action !== "reply" || c.state === "sending")) return status(c);
+      // After a reply the item may stay open, so its buttons come back.
+      return h_flex().gap(6).items_center()
+        .when(Boolean(c), (el) => el.child(status(c)))
+        .when(!this.drafts.has(item.id), (el) => el
+          .child(button(`q-reply-${item.id}`, "Reply", false, (cx) => this.openReply(item, terminal, cx)))
+          .when(item.type === "provisional", (el) => el.child(choice(item, "dismiss")).child(choice(item, "approve"))));
     };
+    const replyBox = (item) => v_flex().gap(6)
+      .child(div().px(8).py(6).rounded(6).border_1().border_color(t.border).bg(t.background).cursor_text()
+        .child(Textarea.new(this.drafts.get(item.id)).text_size(12.5).text_color(t.foreground)))
+      .child(h_flex().gap(6).justify_end()
+        .child(button(`q-cancel-${item.id}`, "Cancel", false, (cx) => this.closeReply(item.id, cx)))
+        .child(button(`q-send-${item.id}`, "Send", true, (cx) => this.sendReply(item, terminal, cx))));
 
     const empty = (text) => div().p(14).text_size(12).text_color(t.dim).child(text);
 

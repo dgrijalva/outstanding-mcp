@@ -4,6 +4,7 @@ A side panel for [Herdr](https://github.com/herdrdev/herdr-app) that shows the o
 
 - Each item is a card with its id, name, type and full markdown description. Blocking items come first.
 - Provisional items have **Approve** and **Dismiss** buttons. Clicks are collected for 2.5 seconds after the last one, then sent to the session's terminal as one `[questions panel]` message (with `hc send`). The agent resolves the items; the panel never writes the items file.
+- Every item has a **Reply** button. It opens a box for an answer in your own words; **Send** (or Cmd+Enter) sends it to the session's terminal straight away, as its own `[questions panel]` message.
 - A toggle in the header switches the order between priority (blocking first, then by id) and recent (most recently raised or updated first). The choice is remembered.
 - The button is hidden when the focused tab has no Claude Code session, unless the panel is open.
 

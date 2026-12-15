@@ -76,7 +76,7 @@ The button shows the order in use and switches to the other when clicked. The ch
 
 ### Reacting from the panel
 
-Provisional items have two buttons, **Approve** and **Dismiss**. Blocking items have none, because they need a real answer.
+Provisional items have two buttons, **Approve** and **Dismiss**. Every item, blocking ones included, also has a **Reply** button for an answer in the user's own words (decided by Dave).
 
 - **Approve:** the user accepts the choice as decided.
 - **Dismiss:** the user has seen it and has no objection. The choice stands, but it isn't the user's decision, and it no longer needs one.
@@ -90,6 +90,22 @@ Details (approved by Dave):
 - **Message format:** a `[questions panel]` line, then one line per item: `#<id> <name>: approved: accept this as decided.` or `#<id> <name>: dismissed: acknowledged.` The server instructions tell agents what these mean (approved by Dave, replacing the earlier wording).
 - **Look:** Approve is solid and Dismiss is outlined and muted, with Dismiss on the left and Approve on the right.
 - **After a click:** the buttons are replaced by "Approved/Dismissed · sending…", then "sent" (or "couldn't send"). The card stays until the agent resolves the item. There's no undo.
+
+#### Reply
+
+Decided by Dave:
+- **Reply** opens a text box on the card, with **Send** and **Cancel** buttons. Sending goes to the session's terminal the way the other buttons' clicks do, through `hc send`, with the user's text.
+- **No debounce:** a reply goes out as soon as Send is pressed, as its own `[questions panel]` message. Approve and Dismiss keep their debounce.
+- **Cmd+Enter** sends, like the Send button.
+- **Server instructions** cover replies: a reply is the user's answer to act on, and doesn't by itself mean the item is resolved.
+
+Agent choices approved by Dave:
+- **Message format:** `#<id> <name>: replied:` on one line, then the reply's text below it, trimmed at the ends. An empty reply isn't sent.
+- **The box:** multi-line, 3 rows growing to 10. A plain Enter is a new line. The placeholder reads "Reply… (⌘↩ to send)". No Escape to cancel.
+- **After a reply:** the card shows "Replied · sending…", then "sent" (or "couldn't send"), and its buttons come back once it's sent, because the item may stay open.
+- **Look:** Reply, Dismiss, Approve from left to right. Reply and Cancel are outlined like Dismiss, Send solid like Approve. The box opens below the card's footer, and the buttons hide while it's open.
+- **No draft kept:** Cancel discards the text, and so does a failed send.
+- **The instructions' wording:** `replied` (any item) is "the user's answer in their own words, in the lines that follow; act on it like any other message, and resolve the item only if the reply settles it." "Resolve each item it names" now applies only to approved and dismissed items.
 
 ## Sharing the Herdr pieces
 

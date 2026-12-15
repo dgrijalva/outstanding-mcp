@@ -32,10 +32,12 @@ with a choice the user should confirm or change.\n\
 - `list` returns the open items when you need their ids or want to check what is still open.\n\
 - When the user answers an item, `resolve` it. Leave items they didn't address open.\n\
 - Do not re-list open items in chat. The panel shows them.\n\
-- A message starting `[questions panel]` is the user answering provisional items with the \
-panel's buttons. `approved`: the user accepts the choice as decided. `dismissed`: the user has \
-seen it and has no objection; the choice stands, but the user hasn't made it their decision. \
-Resolve each item it names.\n\
+- A message starting `[questions panel]` is the user answering items from the panel. \
+`approved` (provisional items): the user accepts the choice as decided. `dismissed` (provisional \
+items): the user has seen it and has no objection; the choice stands, but the user hasn't made it \
+their decision. Resolve each approved or dismissed item. `replied` (any item): the user's answer \
+in their own words, in the lines that follow; act on it like any other message, and resolve the \
+item only if the reply settles it.\n\
 - Only the lead agent uses these tools; subagents report to the lead.";
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
